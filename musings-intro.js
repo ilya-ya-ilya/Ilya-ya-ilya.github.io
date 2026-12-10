@@ -1,7 +1,7 @@
 /* Musings home-page intro. This is a fictional character and an original satire. */
 (() => {
   'use strict';
-  const key = 'musings-intro-2026-v5';
+  const key = 'musings-intro-2026-v6';
   const phrases = [
     'Not so fast... you have to beat me first.',
     'Hit harder... we are long-term investors in music',
@@ -72,7 +72,8 @@
     @keyframes mi-dodge{0%,100%{transform:none}35%{transform:translateX(-24px) rotate(-5deg)}}
     #musings-intro .mi-skip{font:14px/1.5 "Times New Roman",serif;color:#555;
       border:0;border-bottom:1px solid #ddd;padding:0;background:none}
-    #musings-intro button:focus-visible{outline:2px solid #222;outline-offset:5px}
+    #musings-intro button:focus{outline:none}
+    #musings-intro.mi-keyboard button:focus-visible{outline:2px solid #222;outline-offset:5px}
     #musings-intro[hidden]{display:none!important}
     #musings-intro.mi-closing{opacity:0;transition:opacity .25s ease;pointer-events:none}
     @media(prefers-reduced-motion:reduce){#musings-intro *,#musings-intro{animation:none!important;transition:none!important}#musings-intro .mi-hit .mi-burst,#musings-intro .mi-miss .mi-burst{opacity:1;transform:translate(-50%,-50%)}}
@@ -89,7 +90,7 @@
   const announcement = intro.querySelector('.mi-sr');
   const skip = intro.querySelector('.mi-skip');
   const picture = intro.querySelector('img');
-  let stage = 0, cooldown = false, finished = false, hitTimer, endTimer;
+  let stage = 0, cooldown = false, finished = false, hitTimer, endTimer, keyboardIntent = false;
   let priorOverflow = '', priorFocus, background = [], temporaryViewport;
   let seen = false;
   try { seen = sessionStorage.getItem(key) === '1'; } catch (_) {}
@@ -117,7 +118,7 @@
       document.documentElement.style.overflow = priorOverflow;
       background.forEach(([element,value]) => { element.inert = value; });
       if (priorFocus && priorFocus !== document.body && priorFocus.isConnected) priorFocus.focus({preventScroll:true});
-      else {
+      else if (keyboardIntent) {
         const heading = document.querySelector('h1');
         if (heading) {
           heading.setAttribute('tabindex','-1');
@@ -128,6 +129,8 @@
     },250);
   }
   function keyHandler(event) {
+    keyboardIntent = true;
+    intro.classList.add('mi-keyboard');
     if (event.key === 'Escape') { event.preventDefault(); close(); }
     if (event.key === 'Tab') {
       const first = stage === finalStage ? skip : target;
@@ -136,6 +139,10 @@
       else if (!event.shiftKey && document.activeElement === last) {event.preventDefault();first.focus();}
     }
   }
+  intro.addEventListener('pointerdown', () => {
+    keyboardIntent = false;
+    intro.classList.remove('mi-keyboard');
+  });
   target.addEventListener('click', () => {
     if (cooldown || finished || stage >= finalStage) return;
     stage++;
