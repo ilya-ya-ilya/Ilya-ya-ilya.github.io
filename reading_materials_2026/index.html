@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Musings on Music — The Research Claw</title>
+<style>
+:root{color:#171717;background:white;font:17px/1.5 "Times New Roman",serif;--red:#b32026;--comic:"Arial Black",Arial,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;min-height:100svh;display:grid;place-items:center;padding:16px 20px 20px}
+main{width:min(100%,560px);display:flex;flex-direction:column;align-items:center;gap:13px}
+.bubble{position:relative;width:min(100%,420px);min-height:3.6em;display:grid;place-items:center;text-align:center;padding:12px 16px;margin:0;background:white;border:2px solid #171717;box-shadow:4px 4px #171717;transform:rotate(-.8deg);font:900 italic clamp(17px,4.3vw,22px)/1.2 var(--comic);letter-spacing:-.025em;text-transform:uppercase}
+.bubble::after{content:"";position:absolute;bottom:-10px;left:50%;width:15px;height:15px;transform:translateX(-50%) rotate(45deg);background:white;border-right:2px solid #171717;border-bottom:2px solid #171717}
+.machine{position:relative;width:min(100%,400px,49vh);min-width:min(100%,240px);padding:0;border:0;background:white;cursor:crosshair;touch-action:manipulation}
+canvas{display:block;width:100%;height:auto}
+button,a.cta{cursor:pointer;font:inherit;color:inherit;-webkit-tap-highlight-color:transparent}
+.machine:disabled{cursor:default}
+.cta{display:inline-block;border:2px solid #171717;background:white;padding:8px 20px;box-shadow:3px 3px #171717;font:900 italic 15px/1.2 var(--comic)!important;text-transform:uppercase;text-decoration:none;text-align:center}
+.cta:hover{background:#171717;color:white}
+.cta:active{transform:translate(2px,2px);box-shadow:1px 1px #171717}
+.cta:disabled{opacity:.5;cursor:wait;transform:none;box-shadow:3px 3px #171717}
+.cta:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid var(--red);outline-offset:5px}
+.sub{font:14px/1.5 "Times New Roman",serif;color:#555;text-decoration:none;border-bottom:1px solid #ddd;padding:0;background:none;border-top:0;border-left:0;border-right:0}
+.counter{font:12px/1.2 var(--comic);letter-spacing:.04em;color:#777;margin:0}
+.prize{display:none;text-align:center;margin:0;font-size:19px;font-weight:bold;line-height:1.15;max-width:420px}
+#replay{display:none}
+[hidden]{display:none!important}
+.row{display:flex;align-items:center;justify-content:center;gap:18px;flex-wrap:wrap}
+@media(max-height:560px) and (orientation:landscape){main{gap:8px}.machine{width:min(100%,240px);min-width:0}.bubble{min-height:2.4em;font-size:16px}}
+</style>
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-DGPY7HLNXD"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+
+  gtag('config', 'G-DGPY7HLNXD');
+</script>
+</head>
+<body>
+<main>
+<p id="words" class="bubble" aria-live="polite">I got you something for New Year. You just have to catch it.</p>
+<button type="button" id="machine" class="machine" aria-label="Drop the research claw"><canvas id="scene" width="800" height="840" role="img" aria-label="A comic-style arcade claw machine filled with research papers"></canvas></button>
+<p id="prize" class="prize" aria-live="polite"></p>
+<p id="counter" class="counter">CREDITS: ∞</p>
+<button type="button" class="cta" id="drop">Drop the claw</button>
+<a class="cta" id="collect" href="https://drive.google.com/drive/folders/1MCJV6LcEYOEROsGZrswJWzFfJmhQBJ0H" target="_blank" rel="noopener noreferrer" hidden>Open the research collection</a>
+<div class="row">
+<a id="skip" class="sub" href="https://drive.google.com/drive/folders/1MCJV6LcEYOEROsGZrswJWzFfJmhQBJ0H" target="_blank" rel="noopener noreferrer">I'm just here for the PDFs</a>
+<button type="button" class="sub" id="replay">Play again</button>
+</div>
+<noscript><p><a href="https://drive.google.com/drive/folders/1MCJV6LcEYOEROsGZrswJWzFfJmhQBJ0H">Open the research collection</a></p></noscript>
+</main>
+<script>
+(() => {
+'use strict';
+const papers=[
+  {title:"YouGov — Music poll results",icon:"poll"},
+  {title:"Cherie Hu — The State of AI Music",icon:"ai"},
+  {title:"Will Page — Global Value of Music Copyright 2026",icon:"copyright"},
+  {title:"Music Ally — Campaigns of the Year 2026",icon:"megaphone"},
+  {title:"Goldman Sachs — Music in the Air 2026",icon:"chart"},
+  {title:"Independent Music 2026",icon:"disc"},
+  {title:"IFPI — Global Music Report 2026",icon:"globe"},
+  {title:"Spotify — Culture Next, Vol. 7",icon:"headphones"},
+  {title:"Sound Investments — UK Music Technology",icon:"bulb"}
+];
+const $=id=>document.getElementById(id), c=$("scene"), ctx=c.getContext("2d");
+const I="#171717",R="#b32026",G="#d9d9d9",W="#fff";
+const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
+let attempts,goal,prizeIndex,state,start,x,origin,grabX,grabRow,feedback,hitTime,wonAt,cycle;
+let animation=0;
+function reset(){
+ cancelAnimationFrame(animation); attempts=0;goal=2+Math.floor(Math.random()*3);
+ prizeIndex=Math.floor(Math.random()*papers.length);state="ready";start=0;x=200;grabX=200;feedback="";hitTime=0;wonAt=0;cycle=performance.now();
+ $("words").textContent="I got you something for New Year. You just have to catch it.";
+ $("prize").style.display="none";$("counter").textContent="CREDITS: ∞";$("drop").hidden=false;
+ $("drop").disabled=false;$("machine").disabled=false;$("collect").hidden=true;$("skip").hidden=false;$("replay").style.display="none";
+ $("machine").setAttribute("aria-label","Drop the research claw");
+ animation=requestAnimationFrame(frame);
+}
+function line(x1,y1,x2,y2,color=I,w=2){ctx.strokeStyle=color;ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke()}
+function poly(pts,fill=W,stroke=I,w=2){ctx.beginPath();pts.forEach(([a,b],i)=>i?ctx.lineTo(a,b):ctx.moveTo(a,b));ctx.closePath();if(fill){ctx.fillStyle=fill;ctx.fill()}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=w;ctx.stroke()}}
+function rect(x,y,w,h,f=W,s=I,l=2){ctx.fillStyle=f;ctx.fillRect(x,y,w,h);if(s){ctx.strokeStyle=s;ctx.lineWidth=l;ctx.strokeRect(x,y,w,h)}}
+function ellipse(x,y,rx,ry,f=W,s=I,w=2){ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);if(f){ctx.fillStyle=f;ctx.fill()}if(s){ctx.strokeStyle=s;ctx.lineWidth=w;ctx.stroke()}}
+function arc(x,y,r,a,b,col=I,w=2){ctx.beginPath();ctx.arc(x,y,r,a,b);ctx.strokeStyle=col;ctx.lineWidth=w;ctx.stroke()}
+function label(t,x,y,size=15,color=I,italic=false){ctx.fillStyle=color;ctx.font=(italic?"italic ":"")+"900 "+size+"px Arial, sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(t,x,y)}
+function icon(type,x,y,s,color=I){
+ ctx.save();ctx.translate(x,y);ctx.scale(s,s);ctx.lineJoin="round";ctx.lineCap="round";
+ const l=(a,b,d,e,w=2)=>line(a,b,d,e,color,w);
+ if(type==="poll"){rect(-15,-12,30,26,W,color,2);for(let j=0;j<3;j++){l(-11,-6+j*8,-8,-3+j*8);l(-8,-3+j*8,-3,-9+j*8);l(1,-6+j*8,10,-6+j*8)}}
+ if(type==="ai"){rect(-12,-12,24,24,W,color,2);for(let j=-8;j<=8;j+=8){l(j,-17,j,-12);l(j,12,j,17);l(-17,j,-12,j);l(12,j,17,j)}label("AI",0,1,13,color)}
+ if(type==="copyright"){ellipse(0,0,15,15,W,color);label("C",0,0,24,color)}
+ if(type==="megaphone"){poly([[-14,-5],[-4,-5],[13,-12],[13,12],[-4,5],[-14,5]],W,color);poly([[-9,5],[-3,5],[1,16],[-5,16]],W,color);l(17,-8,22,-13);l(18,0,24,0);l(17,8,22,13)}
+ if(type==="chart"){l(-15,-13,-15,14);l(-15,14,16,14);rect(-10,5,5,9,color,null);rect(-2,-3,5,17,color,null);rect(6,-12,5,26,color,null);l(-11,0,12,-15)}
+ if(type==="disc"){ellipse(0,0,15,15,W,color);ellipse(0,0,5,5,W,color);arc(0,0,10,.3,2.1,color,1.5);arc(0,0,10,3.4,5.2,color,1.5)}
+ if(type==="globe"){ellipse(0,0,15,15,W,color);ellipse(0,0,7,15,null,color,1.5);l(-14,0,14,0);l(-11,-8,11,-8,1.2);l(-11,8,11,8,1.2)}
+ if(type==="headphones"){arc(0,0,14,Math.PI,0,color,3);rect(-16,-1,6,12,W,color);rect(10,-1,6,12,W,color)}
+ if(type==="bulb"){ellipse(0,-4,11,11,W,color);poly([[-5,2],[5,2],[4,10],[-4,10]],W,color);l(-5,13,5,13);l(-3,16,3,16);l(-18,-5,-14,-5);l(14,-5,18,-5)}
+ ctx.restore();
+}
+function paper(i,x,y,angle=0,scale=1,hero=false){
+ ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.scale(scale,scale);ctx.lineJoin="round";
+ poly([[-24,-32],[16,-32],[25,-23],[25,32],[-24,32]],hero?"#fff":W,I,1.9);
+ poly([[16,-32],[16,-23],[25,-23]],G,I,1.2);
+ rect(-17,-24,21,3,hero?R:I,null);
+ icon(papers[i].icon,0,-3,.93,hero?R:I);
+ line(-15,19,15,19,I,1.4);line(-15,23,9,23,I,1.1);
+ ctx.restore();
+}
+const pile=[
+ [0,119,237,-.38],[1,159,228,.18],[2,205,244,-.22],[3,255,232,.28],[4,289,242,.2],
+ [5,131,263,.19],[6,181,261,-.25],[7,228,268,.18],[8,280,270,-.18]
+];
+function cabinet(){
+ // Hand-inked three-quarter cabinet and shadow.
+ ellipse(212,391,151,12,"#ededed",null);
+ for(let k=0;k<9;k++) line(93+k*27,394,107+k*27,394,"#aaa",1);
+ poly([[61,41],[83,22],[318,22],[343,46],[343,360],[316,387],[61,387]],W,I,3);
+ poly([[318,22],[343,46],[343,360],[316,387],[316,50]],"#dedede",I,2);
+ for(let y=69;y<350;y+=12)line(324,y,340,y-8,"#a1a1a1",1);
+ rect(67,43,248,52,I,I,2);
+ poly([[75,50],[306,50],[306,88],[75,88]],W,I,1);
+ label("RESEARCH",190,62,22,I,true);label("CLAW",190,81,15,R,true);
+ // Glass chamber with thick black frame and diagonal reflection.
+ rect(75,100,230,200,"#f7f7f7",I,3);
+ rect(86,110,208,180,W,I,1.6);
+ line(91,179,145,115,"#dadada",4);line(91,197,161,115,"#ededed",2);
+ line(247,172,289,120,"#e6e6e6",3);
+ line(90,122,290,122,I,4);line(90,126,290,126,"#aaa",1);
+ pile.forEach(([i,px,py,a])=>paper(i,px,py,a,.77));
+ poly([[86,280],[294,280],[294,291],[86,291]],"#d6d6d6",I,1.8);
+ // Console and plinth.
+ poly([[75,300],[305,300],[318,330],[62,330]],"#e8e8e8",I,2.4);
+ ellipse(120,314,14,6,I,I,1);line(120,311,120,297,I,6);ellipse(120,294,7,7,R,I,2);
+ ellipse(260,315,15,8,I,I,2);ellipse(260,312,14,7,R,I,1.8);
+ rect(75,332,230,45,W,I,2.8);
+ label("collected by",190,344,11,I,true);
+ label("coo̮l artists",190,361,20,I);
+ for(let y=47;y<380;y+=49){ellipse(69,y,1.5,1.5,I,null);ellipse(311,y,1.5,1.5,I,null)}
+}
+function claw(cx,cy,closed){
+ line(cx,123,cx,cy-9,I,2);
+ rect(cx-11,cy-10,22,10,G,I,2);
+ ellipse(cx,cy+1,8,5,W,I,2);
+ const out=closed?8:22, tip=closed?4:13;
+ poly([[cx-6,cy+3],[cx-out,cy+12],[cx-out,cy+25],[cx-tip,cy+32],[cx-tip+3,cy+27],[cx-out+5,cy+21],[cx-3,cy+6]],G,I,1.6);
+ poly([[cx+6,cy+3],[cx+out,cy+12],[cx+out,cy+25],[cx+tip,cy+32],[cx+tip-3,cy+27],[cx+out-5,cy+21],[cx+3,cy+6]],G,I,1.6);
+ line(cx,cy+7,cx,cy+24,I,1.4);
+}
+function burst(t,x,y,scale=1){
+ const pts=[];for(let i=0;i<22;i++){const a=-Math.PI/2+i*Math.PI/11;const r=i%2?0.74:1;pts.push([x+85*r*Math.cos(a)*scale,y+28*r*Math.sin(a)*scale])}
+ ctx.save();ctx.translate(x,y);ctx.rotate(-.12);ctx.translate(-x,-y);poly(pts,W,I,2);label(t,x,y,18*scale,R,true);ctx.restore();
+}
+function frame(now){
+ ctx.setTransform(2,0,0,2,0,0);ctx.clearRect(0,0,400,420);ctx.lineJoin="round";ctx.lineCap="round";cabinet();
+ let y=145,closed=false,holding=false;
+ if(state==="ready"){x=reduced?190:190+77*Math.sin((now-cycle)/1000*2.1); }
+ else if(state==="dropping"){
+  let t=Math.min(1,(now-start)/(reduced?350:1550));
+  if(t<.21){x=origin+(grabX-origin)*t/.21;y=145}
+  else if(t<.50){x=grabX;y=145+(grabRow-145)*(t-.21)/.29}
+  else {x=grabX;closed=true;y=grabRow-(grabRow-145)*Math.min(1,(t-.50)/.37);holding=attempts===goal;}
+  if(t>=1){
+   if(attempts===goal){state="won";wonAt=now;showWin()}
+   else {state="ready";cycle=now;hitTime=now;$("drop").disabled=false;$("machine").disabled=false;
+    feedback=["SO CLOSE!","NOT QUITE!","MISSED!"][attempts-1];$("words").textContent=["Apparently, knowledge isn't that easy to get.","The claw has commitment issues.","One more. Good research takes patience."][attempts-1];}
+  }
+ } else if(state==="won"){x=grabX;y=145;closed=true;holding=true}
+ claw(x,y,closed);
+ if(holding && state!=="won")paper(prizeIndex,x,y+45,0,.67,true);
+ if(state==="ready"&&hitTime&&now-hitTime<1200)burst(feedback,200,195);
+ if(state==="won"){
+   const p=reduced?1:Math.min(1,(now-wonAt)/460); const e=1-Math.pow(1-p,3);
+   ctx.fillStyle="rgba(255,255,255,"+(0.94*e)+")";ctx.fillRect(38,29,324,362);
+   for(let i=0;i<12;i++){let a=i*Math.PI/6;line(200+Math.cos(a)*92,190+Math.sin(a)*99,200+Math.cos(a)*(115+(i%2)*16),190+Math.sin(a)*(123+(i%2)*8),i%3===0?R:I,2)}
+   paper(prizeIndex,200,190,-.08*(1-e),1+1.9*e,true);
+   burst("YOU WIN!",200,56,1.12);
+   label("ONE OF NINE RESEARCH GIFTS",200,352,13,I,true);
+ }
+ if(state!=="won"||now-wonAt<500)animation=requestAnimationFrame(frame);
+}
+function drop(){
+ if(state!=="ready")return;attempts++;state="dropping";start=performance.now();origin=x;
+ const [i,px,py]=pile[attempts===goal?prizeIndex:Math.floor(Math.random()*pile.length)];
+ grabX=px;grabRow=py-47;hitTime=0;
+ $("drop").disabled=true;$("machine").disabled=true;$("counter").textContent="ATTEMPT "+attempts+"  ·  CREDITS: ∞";
+ $("words").textContent="Going down…";$("drop").textContent="Drop the claw";
+}
+function showWin(){
+ $("words").textContent="Congratulations. Your reading list just got longer.";
+ $("prize").textContent=papers[prizeIndex].title;$("prize").style.display="block";
+ $("counter").textContent="PRIZE UNLOCKED  ·  9 REPORTS IN THE COLLECTION";
+ $("drop").hidden=true;$("collect").hidden=false;$("skip").hidden=true;$("replay").style.display="inline";
+ $("collect").focus({preventScroll:true});
+ $("machine").setAttribute("aria-label","You won "+papers[prizeIndex].title);
+}
+$("drop").addEventListener("click",drop);$("machine").addEventListener("click",drop);$("replay").addEventListener("click",reset);
+reset();
+})();
+</script>
+</body></html>
