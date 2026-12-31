@@ -69,11 +69,11 @@ const papers=[
 const $=id=>document.getElementById(id), c=$("scene"), ctx=c.getContext("2d");
 const I="#171717",R="#b32026",G="#d9d9d9",W="#fff";
 const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
-let attempts,goal,prizeIndex,state,start,x,origin,grabX,grabRow,feedback,hitTime,wonAt,cycle;
+let attempts,goal,prizeIndex,stops,state,start,x,origin,grabX,grabRow,feedback,hitTime,wonAt,cycle;
 let animation=0;
 function reset(){
  cancelAnimationFrame(animation); attempts=0;goal=2+Math.floor(Math.random()*3);
- prizeIndex=Math.floor(Math.random()*papers.length);state="ready";start=0;x=200;grabX=200;feedback="";hitTime=0;wonAt=0;cycle=performance.now();
+ prizeIndex=Math.floor(Math.random()*papers.length);stops=chooseStops(goal,prizeIndex);state="ready";start=0;x=204;grabX=204;feedback="";hitTime=0;wonAt=0;cycle=performance.now();
  $("words").textContent="I got you something for New Year. You just have to catch it.";
  $("prize").style.display="none";$("counter").textContent="CREDITS: ∞";$("drop").hidden=false;
  $("drop").disabled=false;$("machine").disabled=false;$("collect").hidden=true;$("skip").hidden=false;$("replay").style.display="none";
@@ -113,6 +113,24 @@ const pile=[
  [0,119,237,-.38],[1,159,228,.18],[2,205,244,-.22],[3,255,232,.28],[4,289,242,.2],
  [5,131,263,.19],[6,181,261,-.25],[7,228,268,.18],[8,280,270,-.18]
 ];
+// Pick a random valid route through the pile. Consecutive stops must be
+// at least 55 canvas pixels apart; no card is targeted twice in one game.
+// The last stop is always the independently selected prize.
+function chooseStops(count,prize){
+ const routes=[];
+ function extend(route){
+  const last=route.length?pile[route[route.length-1]][1]:null;
+  if(route.length===count-1){
+   if(last===null||Math.abs(pile[prize][1]-last)>=55)routes.push([...route,prize]);
+   return;
+  }
+  for(let i=0;i<pile.length;i++){
+   if(i!==prize&&!route.includes(i)&&(last===null||Math.abs(pile[i][1]-last)>=55))extend([...route,i]);
+  }
+ }
+ extend([]);
+ return routes[Math.floor(Math.random()*routes.length)];
+}
 function cabinet(){
  // Hand-inked three-quarter cabinet and shadow.
  ellipse(212,391,151,12,"#ededed",null);
@@ -156,7 +174,7 @@ function burst(t,x,y,scale=1){
 function frame(now){
  ctx.setTransform(2,0,0,2,0,0);ctx.clearRect(0,0,400,420);ctx.lineJoin="round";ctx.lineCap="round";cabinet();
  let y=145,closed=false,holding=false;
- if(state==="ready"){x=reduced?190:190+77*Math.sin((now-cycle)/1000*2.1); }
+ if(state==="ready"){x=reduced?204:204+85*Math.sin((now-cycle)/1000*2.1); }
  else if(state==="dropping"){
   let t=Math.min(1,(now-start)/(reduced?350:1550));
   if(t<.21){x=origin+(grabX-origin)*t/.21;y=145}
@@ -164,7 +182,7 @@ function frame(now){
   else {x=grabX;closed=true;y=grabRow-(grabRow-145)*Math.min(1,(t-.50)/.37);holding=attempts===goal;}
   if(t>=1){
    if(attempts===goal){state="won";wonAt=now;showWin()}
-   else {state="ready";cycle=now;hitTime=now;$("drop").disabled=false;$("machine").disabled=false;
+   else {state="ready";cycle=now-Math.asin(Math.max(-1,Math.min(1,(grabX-204)/85)))*1000/2.1;hitTime=now;$("drop").disabled=false;$("machine").disabled=false;
     feedback=["SO CLOSE!","NOT QUITE!","MISSED!"][attempts-1];$("words").textContent=["Apparently, knowledge isn't that easy to get.","The claw has commitment issues.","One more. Good research takes patience."][attempts-1];}
   }
  } else if(state==="won"){x=grabX;y=145;closed=true;holding=true}
@@ -183,7 +201,7 @@ function frame(now){
 }
 function drop(){
  if(state!=="ready")return;attempts++;state="dropping";start=performance.now();origin=x;
- const [i,px,py]=pile[attempts===goal?prizeIndex:Math.floor(Math.random()*pile.length)];
+ const [i,px,py]=pile[stops[attempts-1]];
  grabX=px;grabRow=py-47;hitTime=0;
  $("drop").disabled=true;$("machine").disabled=true;$("counter").textContent="ATTEMPT "+attempts+"  ·  CREDITS: ∞";
  $("words").textContent="Going down…";$("drop").textContent="Drop the claw";
